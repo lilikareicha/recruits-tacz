@@ -6,6 +6,8 @@ import com.tacz.guns.api.entity.ShootResult;
 import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.api.item.gun.FireMode;
 import com.tacz.guns.resource.index.CommonGunIndex;
+import com.tacz.guns.resource.modifier.AttachmentPropertyManager;
+import com.tacz.guns.resource.pojo.data.gun.ExplosionData;
 import com.tacz.guns.util.AttachmentDataUtils;
 import com.talhanation.recruits.config.RecruitsServerConfig;
 import com.talhanation.recruits.entities.CrossBowmanEntity;
@@ -19,13 +21,13 @@ import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 
 public class RecruitGunAttackGoal extends Goal {
     private static final double MELEE_RANGE = 5.0D;
-    private static final double MAX_RANGE = 60.0D;
-    private static final int REACTION_TICKS = 10;
 
     private final CrossBowmanEntity recruit;
     private ItemStack drawnGun = ItemStack.EMPTY;
@@ -33,6 +35,9 @@ public class RecruitGunAttackGoal extends Goal {
     private int burstLeft;
     private int pause;
     private int refillTicks;
+    private boolean advancing;
+    private long nextSpot;
+    private LivingEntity lastTarget;
 
     public RecruitGunAttackGoal(CrossBowmanEntity recruit) {
         this.recruit = recruit;
@@ -44,8 +49,15 @@ public class RecruitGunAttackGoal extends Goal {
         return stack.getItem() instanceof IGun;
     }
 
+    /** The index of the gun in the main hand, or empty if it isn't holding a usable gun. */
+    static Optional<CommonGunIndex> indexOf(ItemStack stack) {
+        return stack.getItem() instanceof IGun gun
+                ? TimelessAPI.getCommonGunIndex(gun.getGunId(stack)) : Optional.empty();
+    }
+
     @Override
     public boolean canUse() {
+        spotDistantEnemies();
         LivingEntity target = recruit.getTarget();
         boolean hasTarget = target != null && target.isAlive() && recruit.getShouldRanged();
         if (!hasTarget && !(recruit.getShouldStrategicFire() && recruit.getStrategicFirePos() != null)) return false;
@@ -75,6 +87,7 @@ public class RecruitGunAttackGoal extends Goal {
     @Override
     public void start() {
         aimTicks = 0;
+        lastTarget = null;
         burstLeft = 0;
         pause = 0;
         refillTicks = 0;
@@ -83,6 +96,7 @@ public class RecruitGunAttackGoal extends Goal {
 
     @Override
     public void stop() {
+        stopAdvancing();
         IGunOperator.fromLivingEntity(recruit).aim(false);
         recruit.setAggressive(false);
     }
@@ -103,11 +117,21 @@ public class RecruitGunAttackGoal extends Goal {
             if (gun.getFireMode(stack) == FireMode.UNKNOWN) operator.fireSelect();
         }
 
+        GunStyle style = GunStyle.of(index.get());
         LivingEntity target = recruit.getTarget();
         BlockPos strategic = recruit.getStrategicFirePos();
+        if (target != lastTarget) {
+            lastTarget = target;
+            aimTicks = 0;
+            burstLeft = 0;
+        }
+        double distance;
         Vec3 aimAt;
         if (target != null && target.isAlive()) {
-            if (!recruit.getSensing().hasLineOfSight(target) || recruit.distanceTo(target) > MAX_RANGE) {
+            distance = recruit.distanceTo(target);
+            boolean canSee = recruit.getSensing().hasLineOfSight(target);
+            advance(style, target, distance, canSee);
+            if (!canSee || distance > style.maxRange) {
                 aimTicks = 0;
                 operator.aim(false);
                 return;
@@ -115,20 +139,24 @@ public class RecruitGunAttackGoal extends Goal {
             aimAt = target.position().add(0, target.getBbHeight() * 0.65, 0);
         } else if (recruit.getShouldStrategicFire() && strategic != null) {
             aimAt = Vec3.atCenterOf(strategic);
+            distance = recruit.getEyePosition().distanceTo(aimAt);
+            stopAdvancing();
         } else {
             return;
         }
 
         recruit.getLookControl().setLookAt(aimAt.x, aimAt.y, aimAt.z, 30.0F, 30.0F);
         operator.aim(true);
-        if (++aimTicks < REACTION_TICKS) return;
+        chooseFireMode(gun, stack, index.get(), distance < style.autoRange);
+        if (++aimTicks < style.reactionTicks) return;
         if (pause > 0) {
             pause--;
             return;
         }
         if (friendInLine(aimAt)) return;
+        if (style == GunStyle.LAUNCHER && blastUnsafe(index.get(), aimAt)) return;
 
-        Vec3 delta = aimAt.subtract(recruit.getEyePosition());
+        Vec3 delta = aimAt.add(0, bulletDrop(index.get(), distance), 0).subtract(recruit.getEyePosition());
         float yaw = (float) Math.toDegrees(Math.atan2(-delta.x, delta.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, delta.horizontalDistance()));
         recruit.setYRot(yaw);
@@ -136,7 +164,7 @@ public class RecruitGunAttackGoal extends Goal {
         recruit.yBodyRot = yaw;
 
         // Lying down steadies the aim.
-        float spread = recruit.getPose() == Pose.SWIMMING ? 0.5F : 1.0F;
+        float spread = style.spread * (recruit.getPose() == Pose.SWIMMING ? 0.5F : 1.0F);
         float yawError = (float) recruit.getRandom().nextGaussian() * 0.8F * spread;
         float pitchError = (float) recruit.getRandom().nextGaussian() * 0.6F * spread;
         ShootResult result = operator.shoot(() -> pitch + pitchError, () -> yaw + yawError);
@@ -144,7 +172,7 @@ public class RecruitGunAttackGoal extends Goal {
         switch (result) {
             case SUCCESS -> {
                 refillTicks = 0;
-                pause = pauseAfterShot(gun.getFireMode(stack), recruit.distanceTo(target != null ? target : recruit));
+                pause = pauseAfterShot(style, gun.getFireMode(stack), distance);
             }
             case NEED_BOLT -> operator.bolt();
             case NO_AMMO -> reload(operator, gun, stack, index.get());
@@ -153,13 +181,85 @@ public class RecruitGunAttackGoal extends Goal {
         }
     }
 
-    /** Automatic guns fire short bursts, everything else fires single aimed shots. */
-    private int pauseAfterShot(FireMode mode, float distance) {
-        if (mode == FireMode.AUTO) {
-            if (burstLeft <= 0) burstLeft = distance < 20 ? 6 : 3;
-            return --burstLeft > 0 ? 0 : 15;
+    /** Automatic fire comes in bursts sized by the style, everything else is one shot then a pause. */
+    private int pauseAfterShot(GunStyle style, FireMode mode, double distance) {
+        int pauseLength = style.pauseTicks + recruit.getRandom().nextInt(style.pauseRandom);
+        if (mode != FireMode.AUTO) return pauseLength;
+        if (burstLeft <= 0) burstLeft = distance < 20 ? style.burstNear : style.burstFar;
+        return --burstLeft > 0 ? 0 : pauseLength;
+    }
+
+    private void chooseFireMode(IGun gun, ItemStack stack, CommonGunIndex index, boolean automatic) {
+        List<FireMode> preferred = automatic
+                ? List.of(FireMode.AUTO, FireMode.BURST, FireMode.SEMI)
+                : List.of(FireMode.SEMI, FireMode.BURST, FireMode.AUTO);
+        for (FireMode mode : preferred) {
+            if (!index.getGunData().getFireModeSet().contains(mode)) continue;
+            if (gun.getFireMode(stack) != mode) {
+                gun.setFireMode(stack, mode);
+                AttachmentPropertyManager.postChangeEvent(recruit, stack);
+                burstLeft = 0;
+            }
+            return;
         }
-        return 8 + recruit.getRandom().nextInt(8);
+    }
+
+    /** Short range guns walk in, but never against a follow, hold, move or formation order. */
+    private void advance(GunStyle style, LivingEntity target, double distance, boolean canSee) {
+        boolean free = !recruit.getShouldHoldPos() && !recruit.getShouldMovePos() && !recruit.isFollowing()
+                && !recruit.holdFormation && !recruit.isPassenger();
+        if (free && canSee && style.advanceBeyond > 0 && distance > style.advanceBeyond) {
+            if (!advancing || recruit.tickCount % 10 == 0) recruit.getNavigation().moveTo(target, 1.1D);
+            advancing = true;
+        } else {
+            stopAdvancing();
+        }
+    }
+
+    private void stopAdvancing() {
+        if (advancing) recruit.getNavigation().stop();
+        advancing = false;
+    }
+
+    /** Recruits only notice enemies about 40 blocks out, so long range gunners look farther. */
+    private void spotDistantEnemies() {
+        if (recruit.getTarget() != null || !recruit.getShouldRanged() || recruit.getState() == 3) return;
+        long now = recruit.level().getGameTime();
+        if (now < nextSpot) return;
+        nextSpot = now + 40;
+
+        Optional<CommonGunIndex> index = indexOf(recruit.getMainHandItem());
+        if (index.isEmpty()) return;
+        GunStyle style = GunStyle.of(index.get());
+        if (style != GunStyle.SNIPER && style != GunStyle.DMR && style != GunStyle.MG) return;
+
+        double range = style.maxRange;
+        recruit.level().getEntitiesOfClass(LivingEntity.class, recruit.getBoundingBox().inflate(range, 24, range),
+                        other -> other != recruit && other.isAlive() && recruit.distanceTo(other) <= range
+                                && recruit.shouldAttack(other) && recruit.getSensing().hasLineOfSight(other))
+                .stream()
+                .min(Comparator.comparingDouble(recruit::distanceToSqr))
+                .ifPresent(recruit::setTarget);
+    }
+
+    /** True if the explosion would catch the shooter or someone it must not hurt. */
+    private boolean blastUnsafe(CommonGunIndex index, Vec3 impact) {
+        ExplosionData explosion = index.getBulletData().getExplosionData();
+        double radius = explosion == null ? 4.0D : explosion.getRadius();
+        if (recruit.position().distanceTo(impact) < Math.max(12.0D, radius * 2 + 2)) return true;
+        return !recruit.level().getEntitiesOfClass(LivingEntity.class, new AABB(impact, impact).inflate(radius + 1),
+                other -> other != recruit && other != recruit.getTarget() && other.isAlive()
+                        && !recruit.canAttack(other)
+                        && other.position().distanceTo(impact) <= radius + 1
+        ).isEmpty();
+    }
+
+    /** How far to aim above the target so that slow projectiles still arrive. */
+    private static double bulletDrop(CommonGunIndex index, double distance) {
+        double blocksPerTick = index.getBulletData().getSpeed() / 20.0D;
+        if (blocksPerTick <= 0) return 0;
+        double ticks = distance / blocksPerTick;
+        return Math.min(6.0D, 0.5D * Math.max(0, index.getBulletData().getGravity()) * ticks * ticks);
     }
 
     private void reload(IGunOperator operator, IGun gun, ItemStack stack, CommonGunIndex index) {

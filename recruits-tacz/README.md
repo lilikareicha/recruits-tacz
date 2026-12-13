@@ -30,8 +30,15 @@ Gunners on Hold Position lie down when an enemy is more than 12 blocks away and 
 the ground. They stand when it gets within 10 blocks, when they need to move, or 5 seconds after
 the fighting stops. The gun must support crawling.
 
+## Weapon styles
+The numbers live in `GunStyle.java`. Snipers, DMRs, rifles, SMGs, machine guns, shotguns, pistols
+and launchers each have their own range, reaction time, pause and spread. SMGs, shotguns and
+pistols walk toward distant enemies when they have no follow, hold, move or formation order.
+Snipers and machine gunners also go prone without a Hold Position order; shotgun, pistol and
+launcher users never do. Recruits change the gun's fire mode as they fight.
+
 ## Limits
 - Ammo is not restocked from upkeep chests, and recruits don't pick it up from the ground.
 - No special aiming pose.
 - Name tags are hidden while a recruit is prone.
-- Bullet drop is not compensated.
+- Bullet drop compensation is approximate.

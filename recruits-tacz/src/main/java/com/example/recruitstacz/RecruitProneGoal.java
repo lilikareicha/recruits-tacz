@@ -75,8 +75,12 @@ public class RecruitProneGoal extends Goal {
 
     private boolean mayLieDown() {
         ItemStack stack = recruit.getMainHandItem();
-        return stack.getItem() instanceof IGun gun && gun.isCanCrawl(stack)
-                && recruit.getShouldHoldPos() && !recruit.getShouldMovePos() && !recruit.getShouldMount()
+        if (!(stack.getItem() instanceof IGun gun) || !gun.isCanCrawl(stack)) return false;
+        GunStyle style = RecruitGunAttackGoal.indexOf(stack).map(GunStyle::of).orElse(null);
+        if (style == null || !style.prone) return false;
+        boolean ordered = recruit.getShouldHoldPos()
+                || (style.proneWithoutOrder && !recruit.isFollowing() && !recruit.holdFormation);
+        return ordered && !recruit.getShouldMovePos() && !recruit.getShouldMount()
                 && !recruit.isPassenger() && !recruit.isInWater() && recruit.onGround()
                 && recruit.getNavigation().isDone();
     }
