@@ -25,7 +25,13 @@ Put the jar in `mods` with NeoForge 1.21.1, Villager Recruits 1.15.2 and TaCZ 1.
   TaCZ ammo or ammo boxes in the recruit's inventory.
 - Give a sword or axe as well if you want them to switch to melee up close.
 
+## Going prone
+Gunners on Hold Position lie down when an enemy is more than 12 blocks away and visible from
+the ground. They stand when it gets within 10 blocks, when they need to move, or 5 seconds after
+the fighting stops. The gun must support crawling.
+
 ## Limits
 - Ammo is not restocked from upkeep chests, and recruits don't pick it up from the ground.
 - No special aiming pose.
+- Name tags are hidden while a recruit is prone.
 - Bullet drop is not compensated.

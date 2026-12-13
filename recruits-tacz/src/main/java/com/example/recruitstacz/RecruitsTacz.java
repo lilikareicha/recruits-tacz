@@ -5,11 +5,14 @@ import com.talhanation.recruits.RecruitEvents;
 import com.talhanation.recruits.entities.AbstractRecruitEntity;
 import com.talhanation.recruits.entities.CrossBowmanEntity;
 import com.talhanation.recruits.entities.ai.RecruitRangedCrossbowAttackGoal;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 import java.util.List;
@@ -21,6 +24,7 @@ public class RecruitsTacz {
     public RecruitsTacz() {
         NeoForge.EVENT_BUS.addListener(this::onJoinLevel);
         NeoForge.EVENT_BUS.addListener(this::onGunHit);
+        NeoForge.EVENT_BUS.addListener(this::onSize);
     }
 
     private void onJoinLevel(EntityJoinLevelEvent event) {
@@ -38,6 +42,15 @@ public class RecruitsTacz {
             }
         }
         recruit.goalSelector.addGoal(0, new RecruitGunAttackGoal(recruit));
+        recruit.goalSelector.addGoal(0, new RecruitProneGoal(recruit));
+    }
+
+    /** A prone gunner is a much smaller target and sees from near the ground. */
+    private void onSize(EntityEvent.Size event) {
+        if (event.getEntity() instanceof CrossBowmanEntity && event.getPose() == Pose.SWIMMING) {
+            event.setNewSize(EntityDimensions.scalable(0.6F, 0.6F)
+                    .withEyeHeight(RecruitProneGoal.PRONE_EYE_HEIGHT));
+        }
     }
 
     /** Recruit bullets follow the same ally, owner and treaty rules as their other attacks. */

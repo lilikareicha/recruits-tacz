@@ -11,6 +11,7 @@ import com.talhanation.recruits.config.RecruitsServerConfig;
 import com.talhanation.recruits.entities.CrossBowmanEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.ItemStack;
@@ -134,8 +135,10 @@ public class RecruitGunAttackGoal extends Goal {
         recruit.setYHeadRot(yaw);
         recruit.yBodyRot = yaw;
 
-        float yawError = (float) recruit.getRandom().nextGaussian() * 0.8F;
-        float pitchError = (float) recruit.getRandom().nextGaussian() * 0.6F;
+        // Lying down steadies the aim.
+        float spread = recruit.getPose() == Pose.SWIMMING ? 0.5F : 1.0F;
+        float yawError = (float) recruit.getRandom().nextGaussian() * 0.8F * spread;
+        float pitchError = (float) recruit.getRandom().nextGaussian() * 0.6F * spread;
         ShootResult result = operator.shoot(() -> pitch + pitchError, () -> yaw + yawError);
 
         switch (result) {
