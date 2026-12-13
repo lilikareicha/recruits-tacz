@@ -21,7 +21,7 @@ public final class ProneRendering {
     private ProneRendering() {
     }
 
-    private static boolean isProne(Object entity) {
+    public static boolean isProne(Object entity) {
         return entity instanceof CrossBowmanEntity recruit
                 && recruit.getPose() == Pose.SWIMMING && !recruit.isInWater();
     }
