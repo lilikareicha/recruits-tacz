@@ -1,0 +1,31 @@
+# Recruits x TaCZ (Minecraft 1.21.1, NeoForge)
+
+Villager Recruits **Crossbowmen** can fight with TaCZ guns.
+
+Status: not compiled or tested yet.
+
+## Build it online (no installs)
+1. Make a free GitHub account and a new repository.
+2. Upload everything in this folder, including the hidden `.github` folder.
+   If `.github` does not upload, use Add file > Create new file, name it
+   `.github/workflows/build.yml` and paste the contents in.
+3. Open the Actions tab, wait for "Build mod" to finish, and download `recruitstacz-jar`.
+
+## Build it on your computer
+Install JDK 21 and Gradle 8.14, then run `gradle build`. The jar is in `build/libs`.
+
+## Install
+Put the jar in `mods` with NeoForge 1.21.1, Villager Recruits 1.15.2 and TaCZ 1.2.0
+(plus anything those two require). On a server, everyone needs it.
+
+## In game
+- Hire a Crossbowman and put a TaCZ gun in its main hand.
+- Unlimited ammo by default. To make them use real ammo, set
+  `RangedRecruitsNeedArrowsToShoot = true` in the Recruits server config and put
+  TaCZ ammo or ammo boxes in the recruit's inventory.
+- Give a sword or axe as well if you want them to switch to melee up close.
+
+## Limits
+- Ammo is not restocked from upkeep chests, and recruits don't pick it up from the ground.
+- No special aiming pose.
+- Bullet drop is not compensated.

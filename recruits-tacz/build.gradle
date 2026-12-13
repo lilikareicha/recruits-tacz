@@ -1,0 +1,35 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.107'
+}
+
+version = '1.0.0'
+group = 'com.example.recruitstacz'
+base { archivesName = 'recruitstacz-neoforge-1.21.1' }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = '21.1.200'
+    accessTransformers = files('src/main/resources/META-INF/accesstransformer.cfg')
+    runs {
+        client { client() }
+        server { server() }
+    }
+    mods {
+        recruitstacz { sourceSet(sourceSets.main) }
+    }
+}
+
+repositories {
+    maven {
+        url = 'https://www.cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
+}
+
+dependencies {
+    // Villager Recruits 1.15.2 (NeoForge 1.21.1)
+    compileOnly 'curse.maven:recruits-523860:9436841'
+    // TaCZ 1.2.0 (official NeoForge 1.21.1)
+    compileOnly 'curse.maven:timeless-and-classics-zero-1028108:9454361'
+}
