@@ -12,8 +12,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14'
-      - run: gradle build --no-daemon
+      - name: Find the project
+        run: |
+          for z in *.zip; do
+            if [ -f "$z" ]; then unzip -oq "$z"; fi
+          done
+          f=$(find . -name settings.gradle | head -n 1)
+          if [ -z "$f" ] || [ ! -d "$(dirname "$f")/src/main/java" ]; then
+            echo "Project files are missing. This is what the repository contains:"
+            find . -type f -not -path './.git/*'
+            exit 1
+          fi
+          echo "PROJECT=$(dirname "$f")" >> "$GITHUB_ENV"
+      - run: gradle -p "$PROJECT" build --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: recruitstacz-jar
-          path: build/libs/*.jar
+          path: '**/build/libs/*.jar'
+          if-no-files-found: error
