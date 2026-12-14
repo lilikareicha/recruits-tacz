@@ -12,9 +12,11 @@ import com.tacz.guns.util.AttachmentDataUtils;
 import com.talhanation.recruits.config.RecruitsServerConfig;
 import com.talhanation.recruits.entities.CrossBowmanEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.SwordItem;
@@ -38,6 +40,8 @@ public class RecruitGunAttackGoal extends Goal {
     private boolean advancing;
     private long nextSpot;
     private LivingEntity lastTarget;
+    private boolean rushed;
+    private long nextReloadCall;
 
     public RecruitGunAttackGoal(CrossBowmanEntity recruit) {
         this.recruit = recruit;
@@ -67,7 +71,32 @@ public class RecruitGunAttackGoal extends Goal {
         if (hasTarget && recruit.distanceTo(target) < MELEE_RANGE && hasMeleeWeapon()) return false;
 
         if (!isGun(recruit.getMainHandItem())) recruit.switchMainHandItem(RecruitGunAttackGoal::isGun);
+        chooseWeapon(hasTarget ? recruit.distanceTo(target) : Double.MAX_VALUE);
         return isGun(recruit.getMainHandItem());
+    }
+
+    private static boolean isPistol(ItemStack stack) {
+        return indexOf(stack).map(GunStyle::of).orElse(null) == GunStyle.PISTOL;
+    }
+
+    /**
+     * Uses the main gun unless it is empty, or it is a launcher and the enemy is too close for it.
+     * Then a carried pistol takes over.
+     */
+    private void chooseWeapon(double distance) {
+        ItemStack primary = Ammo.guns(recruit).stream().filter(stack -> !isPistol(stack)).findFirst().orElse(null);
+        if (primary == null) return;
+        boolean launcher = indexOf(primary).map(GunStyle::of).orElse(null) == GunStyle.LAUNCHER;
+        // Different distances for switching there and back, so it does not flicker.
+        rushed = launcher && distance < (rushed ? 18.0D : 14.0D);
+
+        boolean sidearm = (rushed || Ammo.dry(recruit, primary))
+                && Ammo.guns(recruit).stream().anyMatch(stack -> isPistol(stack) && !Ammo.dry(recruit, stack));
+        if (sidearm) {
+            recruit.switchMainHandItem(stack -> isPistol(stack) && !Ammo.dry(recruit, stack));
+        } else {
+            recruit.switchMainHandItem(stack -> isGun(stack) && !isPistol(stack));
+        }
     }
 
     private boolean hasMeleeWeapon() {
@@ -103,6 +132,10 @@ public class RecruitGunAttackGoal extends Goal {
 
     @Override
     public void tick() {
+        LivingEntity enemy = recruit.getTarget();
+        if (recruit.tickCount % 10 == 0) {
+            chooseWeapon(enemy != null ? recruit.distanceTo(enemy) : Double.MAX_VALUE);
+        }
         ItemStack stack = recruit.getMainHandItem();
         if (!(stack.getItem() instanceof IGun gun)) return;
         Optional<CommonGunIndex> index = TimelessAPI.getCommonGunIndex(gun.getGunId(stack));
@@ -265,14 +298,26 @@ public class RecruitGunAttackGoal extends Goal {
     private void reload(IGunOperator operator, IGun gun, ItemStack stack, CommonGunIndex index) {
         if (RecruitsServerConfig.RangedRecruitsNeedArrowsToShoot.get()) {
             // Takes TaCZ ammo or ammo boxes from the recruit's inventory.
+            boolean wasReloading = operator.getDataHolder().reloadStateType.isReloading();
             operator.reload();
+            if (!wasReloading && operator.getDataHolder().reloadStateType.isReloading()) callReload();
             return;
         }
         // Recruits' "ranged units need ammo" option is off: refill for free after 3 seconds.
+        if (refillTicks == 0) callReload();
         if (++refillTicks >= 60) {
             gun.setCurrentAmmoCount(stack, AttachmentDataUtils.getAmmoCountWithAttachment(stack, index.getGunData()));
             refillTicks = 0;
         }
+    }
+
+    /** Shows above the owner's hotbar, so a whole squad reloading does not flood the chat. */
+    private void callReload() {
+        Player owner = recruit.getOwner();
+        long now = recruit.level().getGameTime();
+        if (owner == null || now < nextReloadCall || recruit.distanceTo(owner) > 32) return;
+        nextReloadCall = now + 200;
+        owner.displayClientMessage(Component.literal(recruit.getName().getString() + ": Reloading!"), true);
     }
 
     private boolean friendInLine(Vec3 end) {

@@ -4,7 +4,7 @@ license="GPL-3.0"
 
 [[mods]]
 modId="recruitstacz"
-version="1.3.0"
+version="1.4.0"
 displayName="Recruits x TaCZ"
 description="Villager Recruits crossbowmen can fight with TaCZ guns."
 

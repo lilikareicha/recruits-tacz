@@ -37,8 +37,13 @@ pistols walk toward distant enemies when they have no follow, hold, move or form
 Snipers and machine gunners also go prone without a Hold Position order; shotgun, pistol and
 launcher users never do. Recruits change the gun's fire mode as they fight.
 
+## Ammo, sidearms and callouts
+With `RangedRecruitsNeedArrowsToShoot = true`, gunners pick up matching ammo within 2 blocks,
+restock from their upkeep chest or pack animal (up to 5 magazines), walk back to it when low and
+idle, and tell you in chat when they are low or out. A carried pistol takes over when the main gun
+is empty, or when a launcher gunner has an enemy close. Reload calls show above your hotbar.
+
 ## Limits
-- Ammo is not restocked from upkeep chests, and recruits don't pick it up from the ground.
 - No special aiming pose.
 - Name tags are hidden while a recruit is prone.
 - Bullet drop compensation is approximate.

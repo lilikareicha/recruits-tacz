@@ -43,6 +43,8 @@ public class RecruitsTacz {
         }
         recruit.goalSelector.addGoal(0, new RecruitGunAttackGoal(recruit));
         recruit.goalSelector.addGoal(0, new RecruitProneGoal(recruit));
+        recruit.goalSelector.addGoal(0, new RecruitSupplyGoal(recruit));
+        recruit.goalSelector.addGoal(3, new RecruitRestockGoal(recruit));
     }
 
     /** A prone gunner is a much smaller target and sees from near the ground. */
