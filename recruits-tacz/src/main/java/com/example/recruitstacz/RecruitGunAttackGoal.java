@@ -13,6 +13,7 @@ import com.talhanation.recruits.config.RecruitsServerConfig;
 import com.talhanation.recruits.entities.CrossBowmanEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -30,6 +31,8 @@ import java.util.Optional;
 
 public class RecruitGunAttackGoal extends Goal {
     private static final double MELEE_RANGE = 5.0D;
+    /** Extra aiming error at level 1, in degrees. It shrinks to nothing at the maximum level. */
+    private static final float ROOKIE_ERROR = 4.0F;
 
     private final CrossBowmanEntity recruit;
     private ItemStack drawnGun = ItemStack.EMPTY;
@@ -197,9 +200,10 @@ public class RecruitGunAttackGoal extends Goal {
         recruit.yBodyRot = yaw;
 
         // Lying down steadies the aim.
-        float spread = style.spread * (recruit.getPose() == Pose.SWIMMING ? 0.5F : 1.0F);
-        float yawError = (float) recruit.getRandom().nextGaussian() * 0.8F * spread;
-        float pitchError = (float) recruit.getRandom().nextGaussian() * 0.6F * spread;
+        float steady = recruit.getPose() == Pose.SWIMMING ? 0.5F : 1.0F;
+        float error = (0.8F * style.spread + inexperience(style)) * steady;
+        float yawError = (float) recruit.getRandom().nextGaussian() * error;
+        float pitchError = (float) recruit.getRandom().nextGaussian() * error * 0.75F;
         ShootResult result = operator.shoot(() -> pitch + pitchError, () -> yaw + yawError);
 
         switch (result) {
@@ -212,6 +216,14 @@ public class RecruitGunAttackGoal extends Goal {
             case NOT_DRAW -> operator.draw(recruit::getMainHandItem);
             default -> { } // cooling down, reloading, bolting or drawing: just wait
         }
+    }
+
+    private float inexperience(GunStyle style) {
+        int maxLevel = RecruitsServerConfig.RecruitsMaxXpLevel.get();
+        float skill = Mth.clamp((recruit.getXpLevel() - 1) / (float) Math.max(1, maxLevel - 1), 0.0F, 1.0F);
+        // Halved for launchers, so that a rookie's wild rocket is less likely to land among friends.
+        float rookie = style == GunStyle.LAUNCHER ? ROOKIE_ERROR * 0.5F : ROOKIE_ERROR;
+        return rookie * (1.0F - skill);
     }
 
     /** Automatic fire comes in bursts sized by the style, everything else is one shot then a pause. */

@@ -43,6 +43,10 @@ restock from their upkeep chest or pack animal (up to 5 magazines), walk back to
 idle, and tell you in chat when they are low or out. A carried pistol takes over when the main gun
 is empty, or when a launcher gunner has an enemy close. Reload calls show above your hotbar.
 
+## Accuracy by level
+Level 1 gunners are very inaccurate. Accuracy improves evenly with each level up to the server's
+`RecruitsMaxXpLevel` (20 by default). Change `ROOKIE_ERROR` in `RecruitGunAttackGoal.java` to tune it.
+
 ## Limits
 - No special aiming pose.
 - Name tags are hidden while a recruit is prone.
