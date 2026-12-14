@@ -6,7 +6,7 @@ import com.tacz.guns.api.item.IGun;
 import com.tacz.guns.resource.index.CommonGunIndex;
 import com.tacz.guns.util.AttachmentDataUtils;
 import com.talhanation.recruits.config.RecruitsServerConfig;
-import com.talhanation.recruits.entities.CrossBowmanEntity;
+import com.talhanation.recruits.entities.AbstractRecruitEntity;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -29,7 +29,7 @@ final class Ammo {
         return RecruitsServerConfig.RangedRecruitsNeedArrowsToShoot.get();
     }
 
-    static List<ItemStack> guns(CrossBowmanEntity recruit) {
+    static List<ItemStack> guns(AbstractRecruitEntity recruit) {
         List<ItemStack> guns = new ArrayList<>();
         if (RecruitGunAttackGoal.isGun(recruit.getMainHandItem())) guns.add(recruit.getMainHandItem());
         SimpleContainer inventory = recruit.getInventory();
@@ -52,7 +52,7 @@ final class Ammo {
     }
 
     /** Rounds available for this gun outside its magazine. */
-    static int reserve(CrossBowmanEntity recruit, ItemStack gunStack) {
+    static int reserve(AbstractRecruitEntity recruit, ItemStack gunStack) {
         if (!(gunStack.getItem() instanceof IGun gun)) return 0;
         if (gun.useDummyAmmo(gunStack)) return gun.getDummyAmmoAmount(gunStack);
         SimpleContainer inventory = recruit.getInventory();
@@ -71,7 +71,7 @@ final class Ammo {
     }
 
     /** True if the gun cannot fire or be reloaded. */
-    static boolean dry(CrossBowmanEntity recruit, ItemStack gunStack) {
+    static boolean dry(AbstractRecruitEntity recruit, ItemStack gunStack) {
         if (!limited() || !(gunStack.getItem() instanceof IGun gun)) return false;
         Optional<CommonGunIndex> index = RecruitGunAttackGoal.indexOf(gunStack);
         if (index.isEmpty() || index.get().getGunData().getReloadData().isInfinite()) return false;
@@ -80,16 +80,16 @@ final class Ammo {
     }
 
     /** Fewer than two spare magazines. */
-    static boolean low(CrossBowmanEntity recruit, ItemStack gunStack) {
+    static boolean low(AbstractRecruitEntity recruit, ItemStack gunStack) {
         return limited() && reserve(recruit, gunStack) < magazine(gunStack) * 2;
     }
 
-    static int wanted(CrossBowmanEntity recruit, ItemStack gunStack) {
+    static int wanted(AbstractRecruitEntity recruit, ItemStack gunStack) {
         return Math.max(0, magazine(gunStack) * MAGAZINES_WANTED - reserve(recruit, gunStack));
     }
 
     /** Puts as much of the stack as fits into the backpack and returns what is left over. */
-    static ItemStack store(CrossBowmanEntity recruit, ItemStack stack) {
+    static ItemStack store(AbstractRecruitEntity recruit, ItemStack stack) {
         SimpleContainer inventory = recruit.getInventory();
         ItemStack left = stack.copy();
         for (int i = FIRST_BACKPACK_SLOT; i < inventory.getContainerSize() && !left.isEmpty(); i++) {
@@ -107,7 +107,7 @@ final class Ammo {
         return left;
     }
 
-    private static boolean hasRoomFor(CrossBowmanEntity recruit, ItemStack stack) {
+    private static boolean hasRoomFor(AbstractRecruitEntity recruit, ItemStack stack) {
         SimpleContainer inventory = recruit.getInventory();
         for (int i = FIRST_BACKPACK_SLOT; i < inventory.getContainerSize(); i++) {
             ItemStack slot = inventory.getItem(i);
@@ -118,7 +118,7 @@ final class Ammo {
     }
 
     /** Takes ammunition for every carried gun from a container. */
-    static void restockFrom(CrossBowmanEntity recruit, IItemHandler source) {
+    static void restockFrom(AbstractRecruitEntity recruit, IItemHandler source) {
         for (ItemStack gun : guns(recruit)) {
             for (int i = 0; i < source.getSlots(); i++) {
                 int wanted = wanted(recruit, gun);
@@ -133,7 +133,7 @@ final class Ammo {
         }
     }
 
-    static boolean hasAmmoFor(CrossBowmanEntity recruit, IItemHandler source) {
+    static boolean hasAmmoFor(AbstractRecruitEntity recruit, IItemHandler source) {
         for (ItemStack gun : guns(recruit)) {
             if (!low(recruit, gun)) continue;
             for (int i = 0; i < source.getSlots(); i++) {

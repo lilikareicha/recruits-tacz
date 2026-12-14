@@ -2,7 +2,7 @@ package com.example.recruitstacz;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import com.talhanation.recruits.entities.CrossBowmanEntity;
+import com.talhanation.recruits.entities.AbstractRecruitEntity;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
@@ -22,7 +22,7 @@ public final class ProneRendering {
     }
 
     public static boolean isProne(Object entity) {
-        return entity instanceof CrossBowmanEntity recruit
+        return entity instanceof AbstractRecruitEntity recruit
                 && recruit.getPose() == Pose.SWIMMING && !recruit.isInWater();
     }
 

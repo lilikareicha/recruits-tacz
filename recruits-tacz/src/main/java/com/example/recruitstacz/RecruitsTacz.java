@@ -3,8 +3,6 @@ package com.example.recruitstacz;
 import com.tacz.guns.api.event.common.EntityHurtByGunEvent;
 import com.talhanation.recruits.RecruitEvents;
 import com.talhanation.recruits.entities.AbstractRecruitEntity;
-import com.talhanation.recruits.entities.CrossBowmanEntity;
-import com.talhanation.recruits.entities.ai.RecruitRangedCrossbowAttackGoal;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
@@ -16,10 +14,14 @@ import net.neoforged.neoforge.event.entity.EntityEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 import java.util.List;
+import java.util.Set;
 
 @Mod(RecruitsTacz.MOD_ID)
 public class RecruitsTacz {
     public static final String MOD_ID = "recruitstacz";
+    private static final Set<String> PAUSED_WITH_GUN = Set.of(
+            "RecruitRangedCrossbowAttackGoal", "RecruitRangedBowAttackGoal", "RecruitRangedMusketAttackGoal",
+            "RecruitStrategicFire", "UseShield", "BlockWithWeapon", "HorsemanAttackAI");
 
     public RecruitsTacz() {
         NeoForge.EVENT_BUS.addListener(this::onJoinLevel);
@@ -28,17 +30,19 @@ public class RecruitsTacz {
     }
 
     private void onJoinLevel(EntityJoinLevelEvent event) {
-        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof CrossBowmanEntity recruit)) return;
+        if (event.getLevel().isClientSide() || !Gunners.canUseGuns(event.getEntity())) return;
+        AbstractRecruitEntity recruit = (AbstractRecruitEntity) event.getEntity();
 
         // The event fires again after dimension changes, so never add the goals twice.
         List<WrappedGoal> goals = List.copyOf(recruit.goalSelector.getAvailableGoals());
         if (goals.stream().anyMatch(g -> g.getGoal() instanceof RecruitGunAttackGoal)) return;
 
-        // Stop the crossbow goal from swapping a held gun back out for a carried crossbow.
+        // These goals would swap the gun away, raise a shield or charge while the recruit is armed.
         for (WrappedGoal wrapped : goals) {
-            if (wrapped.getGoal() instanceof RecruitRangedCrossbowAttackGoal crossbow) {
-                recruit.goalSelector.removeGoal(crossbow);
-                recruit.goalSelector.addGoal(wrapped.getPriority(), new UnlessHoldingGunGoal(recruit, crossbow));
+            Goal goal = wrapped.getGoal();
+            if (PAUSED_WITH_GUN.contains(goal.getClass().getSimpleName())) {
+                recruit.goalSelector.removeGoal(goal);
+                recruit.goalSelector.addGoal(wrapped.getPriority(), new UnlessHoldingGunGoal(recruit, goal));
             }
         }
         recruit.goalSelector.addGoal(0, new RecruitGunAttackGoal(recruit));
@@ -49,7 +53,7 @@ public class RecruitsTacz {
 
     /** A prone gunner is a much smaller target and sees from near the ground. */
     private void onSize(EntityEvent.Size event) {
-        if (event.getEntity() instanceof CrossBowmanEntity && event.getPose() == Pose.SWIMMING) {
+        if (event.getEntity() instanceof AbstractRecruitEntity && event.getPose() == Pose.SWIMMING) {
             event.setNewSize(EntityDimensions.scalable(0.6F, 0.6F)
                     .withEyeHeight(RecruitProneGoal.PRONE_EYE_HEIGHT));
         }
@@ -65,10 +69,10 @@ public class RecruitsTacz {
     }
 
     private static final class UnlessHoldingGunGoal extends Goal {
-        private final CrossBowmanEntity recruit;
+        private final AbstractRecruitEntity recruit;
         private final Goal delegate;
 
-        private UnlessHoldingGunGoal(CrossBowmanEntity recruit, Goal delegate) {
+        private UnlessHoldingGunGoal(AbstractRecruitEntity recruit, Goal delegate) {
             this.recruit = recruit;
             this.delegate = delegate;
             setFlags(delegate.getFlags());

@@ -10,7 +10,7 @@ import com.tacz.guns.resource.modifier.AttachmentPropertyManager;
 import com.tacz.guns.resource.pojo.data.gun.ExplosionData;
 import com.tacz.guns.util.AttachmentDataUtils;
 import com.talhanation.recruits.config.RecruitsServerConfig;
-import com.talhanation.recruits.entities.CrossBowmanEntity;
+import com.talhanation.recruits.entities.AbstractRecruitEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -34,7 +34,7 @@ public class RecruitGunAttackGoal extends Goal {
     /** Extra aiming error at level 1, in degrees. It shrinks to nothing at the maximum level. */
     private static final float ROOKIE_ERROR = 4.0F;
 
-    private final CrossBowmanEntity recruit;
+    private final AbstractRecruitEntity recruit;
     private ItemStack drawnGun = ItemStack.EMPTY;
     private int aimTicks;
     private int burstLeft;
@@ -46,7 +46,7 @@ public class RecruitGunAttackGoal extends Goal {
     private boolean rushed;
     private long nextReloadCall;
 
-    public RecruitGunAttackGoal(CrossBowmanEntity recruit) {
+    public RecruitGunAttackGoal(AbstractRecruitEntity recruit) {
         this.recruit = recruit;
         // LOOK only: follow and move orders keep working, melee waits while we shoot.
         setFlags(EnumSet.of(Goal.Flag.LOOK));
@@ -67,7 +67,7 @@ public class RecruitGunAttackGoal extends Goal {
         spotDistantEnemies();
         LivingEntity target = recruit.getTarget();
         boolean hasTarget = target != null && target.isAlive() && recruit.getShouldRanged();
-        if (!hasTarget && !(recruit.getShouldStrategicFire() && recruit.getStrategicFirePos() != null)) return false;
+        if (!hasTarget && Gunners.strategicPos(recruit) == null) return false;
         if (recruit.getState() == 3 || recruit.needsToGetFood() || recruit.getShouldMount()) return false;
 
         // Too close and we carry a sword or axe: let the melee goal take over.
@@ -155,7 +155,7 @@ public class RecruitGunAttackGoal extends Goal {
 
         GunStyle style = GunStyle.of(index.get());
         LivingEntity target = recruit.getTarget();
-        BlockPos strategic = recruit.getStrategicFirePos();
+        BlockPos strategic = Gunners.strategicPos(recruit);
         if (target != lastTarget) {
             lastTarget = target;
             aimTicks = 0;
@@ -173,7 +173,7 @@ public class RecruitGunAttackGoal extends Goal {
                 return;
             }
             aimAt = target.position().add(0, target.getBbHeight() * 0.65, 0);
-        } else if (recruit.getShouldStrategicFire() && strategic != null) {
+        } else if (strategic != null) {
             aimAt = Vec3.atCenterOf(strategic);
             distance = recruit.getEyePosition().distanceTo(aimAt);
             stopAdvancing();

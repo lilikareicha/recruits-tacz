@@ -1,6 +1,6 @@
 package com.example.recruitstacz;
 
-import com.talhanation.recruits.entities.CrossBowmanEntity;
+import com.talhanation.recruits.entities.AbstractRecruitEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -12,11 +12,11 @@ import java.util.EnumSet;
 public class RecruitRestockGoal extends Goal {
     private static final double SEARCH_RANGE = 64.0D;
 
-    private final CrossBowmanEntity recruit;
+    private final AbstractRecruitEntity recruit;
     private long nextCheck;
     private int ticks;
 
-    public RecruitRestockGoal(CrossBowmanEntity recruit) {
+    public RecruitRestockGoal(AbstractRecruitEntity recruit) {
         this.recruit = recruit;
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }

@@ -1,6 +1,6 @@
 # Recruits x TaCZ (Minecraft 1.21.1, NeoForge)
 
-Villager Recruits **Crossbowmen** can fight with TaCZ guns.
+Villager Recruits can fight with TaCZ guns.
 
 Status: not compiled or tested yet.
 
@@ -19,7 +19,7 @@ Put the jar in `mods` with NeoForge 1.21.1, Villager Recruits 1.15.2 and TaCZ 1.
 (plus anything those two require). On a server, everyone needs it.
 
 ## In game
-- Hire a Crossbowman and put a TaCZ gun in its main hand.
+- Hire a recruit and put a TaCZ gun in its main hand.
 - Unlimited ammo by default. To make them use real ammo, set
   `RangedRecruitsNeedArrowsToShoot = true` in the Recruits server config and put
   TaCZ ammo or ammo boxes in the recruit's inventory.
@@ -46,6 +46,12 @@ is empty, or when a launcher gunner has an enemy close. Reload calls show above 
 ## Accuracy by level
 Level 1 gunners are very inaccurate. Accuracy improves evenly with each level up to the server's
 `RecruitsMaxXpLevel` (20 by default). Change `ROOKIE_ERROR` in `RecruitGunAttackGoal.java` to tune it.
+
+## Which recruits
+Recruit, Shieldman, Bowman, Crossbowman, Nomad, Horseman, Scout, Captain and Commander. Messengers,
+siege engineers and nobles are left alone. While carrying a gun, a recruit with a default type name
+is called "Rifleman". Armed recruits don't raise shields, shoot bows or make cavalry charges.
+Strategic fire works for Bowmen, Crossbowmen, Nomads, Scouts and Captains.
 
 ## Limits
 - No special aiming pose.

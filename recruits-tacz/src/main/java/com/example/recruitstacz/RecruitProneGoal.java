@@ -2,7 +2,7 @@ package com.example.recruitstacz;
 
 import com.tacz.guns.api.entity.IGunOperator;
 import com.tacz.guns.api.item.IGun;
-import com.talhanation.recruits.entities.CrossBowmanEntity;
+import com.talhanation.recruits.entities.AbstractRecruitEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
@@ -20,11 +20,11 @@ public class RecruitProneGoal extends Goal {
     private static final int STAY_DOWN_TICKS = 100;
     private static final int GET_DOWN_AGAIN_TICKS = 40;
 
-    private final CrossBowmanEntity recruit;
+    private final AbstractRecruitEntity recruit;
     private int stayDown;
     private int cooldown;
 
-    public RecruitProneGoal(CrossBowmanEntity recruit) {
+    public RecruitProneGoal(AbstractRecruitEntity recruit) {
         this.recruit = recruit;
     }
 
@@ -51,7 +51,7 @@ public class RecruitProneGoal extends Goal {
         }
 
         LivingEntity target = recruit.getTarget();
-        BlockPos strategic = recruit.getStrategicFirePos();
+        BlockPos strategic = Gunners.strategicPos(recruit);
         if (target != null && target.isAlive()) {
             double distance = recruit.distanceTo(target);
             // Stand if the enemy is close, or if lying down would hide it behind cover.
@@ -61,7 +61,7 @@ public class RecruitProneGoal extends Goal {
                 return;
             }
             if (recruit.getShouldRanged() && (prone || distance > GO_PRONE_DISTANCE)) stayDown = STAY_DOWN_TICKS;
-        } else if (recruit.getShouldStrategicFire() && strategic != null
+        } else if (strategic != null
                 && clearFromGround(Vec3.atCenterOf(strategic.above()))) {
             stayDown = STAY_DOWN_TICKS;
         }

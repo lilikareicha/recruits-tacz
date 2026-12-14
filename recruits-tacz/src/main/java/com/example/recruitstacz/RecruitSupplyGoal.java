@@ -1,6 +1,6 @@
 package com.example.recruitstacz;
 
-import com.talhanation.recruits.entities.CrossBowmanEntity;
+import com.talhanation.recruits.entities.AbstractRecruitEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -20,11 +20,11 @@ import java.util.UUID;
  * owner when ammo runs low. Holds no flags, so it never blocks other goals.
  */
 public class RecruitSupplyGoal extends Goal {
-    private final CrossBowmanEntity recruit;
+    private final AbstractRecruitEntity recruit;
     private int ticks;
     private int reported; // 0 fine, 1 low, 2 out
 
-    public RecruitSupplyGoal(CrossBowmanEntity recruit) {
+    public RecruitSupplyGoal(AbstractRecruitEntity recruit) {
         this.recruit = recruit;
     }
 
@@ -40,9 +40,10 @@ public class RecruitSupplyGoal extends Goal {
 
     @Override
     public void tick() {
-        if (++ticks % 10 != 0 || !Ammo.limited()) return;
+        if (++ticks % 10 != 0) return;
         List<ItemStack> guns = Ammo.guns(recruit);
-        if (guns.isEmpty()) return;
+        Gunners.updateName(recruit, !guns.isEmpty());
+        if (guns.isEmpty() || !Ammo.limited()) return;
 
         pickUpAmmo(guns);
         IItemHandler source = upkeepSource(recruit, 4.0D);
@@ -51,7 +52,7 @@ public class RecruitSupplyGoal extends Goal {
     }
 
     /** The upkeep chest or animal, if it is within the given distance. */
-    static IItemHandler upkeepSource(CrossBowmanEntity recruit, double range) {
+    static IItemHandler upkeepSource(AbstractRecruitEntity recruit, double range) {
         if (!(recruit.level() instanceof ServerLevel level)) return null;
         BlockPos pos = recruit.getUpkeepPos();
         if (pos != null && pos.closerToCenterThan(recruit.position(), range) && level.isLoaded(pos)) {
@@ -64,7 +65,7 @@ public class RecruitSupplyGoal extends Goal {
         return null;
     }
 
-    static Entity upkeepEntity(CrossBowmanEntity recruit) {
+    static Entity upkeepEntity(AbstractRecruitEntity recruit) {
         UUID id = recruit.getUpkeepUUID();
         return id != null && recruit.level() instanceof ServerLevel level ? level.getEntity(id) : null;
     }
